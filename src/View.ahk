@@ -118,6 +118,40 @@ View_addWindow(m, v, wndId) {
     View_#%m%_#%v%_wndIds := wndId ";" View_#%m%_#%v%_wndIds
 }
 
+;; A view's wndIds is a ";"-terminated list. Every entry is a tile slot, so a
+;; repeated id reserves slots the window can't fill and leaves blank tiles.
+
+;; Returns list with every occurrence of wndId removed.
+View_listRemove(list, wndId) {
+  Local result
+
+  result := ""
+  Loop, PARSE, list, `;
+  {
+    If A_LoopField And Not (A_LoopField = wndId)
+      result .= A_LoopField . ";"
+  }
+  Return, result
+}
+
+;; Returns list with repeated and empty entries dropped, first occurrence kept.
+View_listUnique(list) {
+  Local result
+
+  result := ""
+  Loop, PARSE, list, `;
+  {
+    If A_LoopField And Not InStr(";" . result, ";" . A_LoopField . ";")
+      result .= A_LoopField . ";"
+  }
+  Return, result
+}
+
+;; Puts wndId at the top of the view, dropping any copy already in it.
+View_prependWindow(m, v, wndId) {
+  View_#%m%_#%v%_wndIds := wndId . ";" . View_listRemove(View_#%m%_#%v%_wndIds, wndId)
+}
+
 ;; View_arrange lives in src/View_arrange.ahk so tests can stub it out.
 ;; See tests/README.md for the stub-swap pattern.
 
