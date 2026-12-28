@@ -50,4 +50,27 @@ class TestViewListDedupe
     result := Manager__restoredViewList(saved, candidates, 1)
     Yunit.Assert(result = "0x3f003a;0x2110e2;0x30896;", "got '" . result . "'")
   }
+
+  ;; A window saved as monitor 2 but listed only on monitor 1 moves to
+  ;; monitor 1 with its tags rebuilt, rather than dropping out of every view.
+  RestoreViewLists_AdoptsWindowListedOnlyOnOtherMonitor()
+  {
+    Global
+    Local saved, before
+    before := Manager_managedWndIds
+    Manager_managedWndIds := "0x51;0x52;"
+    Window_#0x51_monitor := 1
+    Window_#0x52_monitor := 2
+    Window_#0x52_tags := 1
+    Monitor_#1_aView_#1 := 9
+    saved := [{m: 1, v: 1, ids: "0x51;0x52;"}, {m: 1, v: 3, ids: "0x52;"}, {m: 2, v: 1, ids: "0x51;"}]
+    Manager__restoreViewLists(saved, "0x51;0x52;")
+    Manager_managedWndIds := before
+    Yunit.Assert(View_#1_#1_wndIds = "0x51;0x52;", "m1v1 '" . View_#1_#1_wndIds . "'")
+    Yunit.Assert(View_#1_#3_wndIds = "0x52;", "m1v3 '" . View_#1_#3_wndIds . "'")
+    Yunit.Assert(View_#2_#1_wndIds = "", "m2v1 '" . View_#2_#1_wndIds . "'")
+    Yunit.Assert(Window_#0x52_monitor = 1 And Window_#0x52_tags = 5, "monitor " . Window_#0x52_monitor . " tags " . Window_#0x52_tags)
+    View_#1_#1_wndIds := View_#1_#3_wndIds := View_#2_#1_wndIds := ""
+    Monitor_#1_aView_#1 := ""
+  }
 }

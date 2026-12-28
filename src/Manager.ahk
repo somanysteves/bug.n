@@ -2035,7 +2035,7 @@ Manager__restoreExcludedByRules(reapplyRules, ruleIsManaged) {
 ;; If the state is completely different, this function won't do much. However, if restoring from a crash
 ;; or simply restarting bug.n, it should completely recover the window state.
 Manager__restoreWindowState(filename, reapplyRules := True) {
-  Local vidx, widx, i, j, m, v, candidate_set, detectHidden, view_set, excluded_view_set, view_m0, view_v0, view_list0, wnds0, items0, wndId, expectedPName, wndPName, view_var, isManaged, isFloating, isDecorated, hideTitle, ruleIsManaged, ruleM, ruleTags, ruleIsFloating, ruleIsDecorated, ruleHideTitle, ruleAction
+  Local vidx, widx, i, j, m, v, candidate_set, saved, detectHidden, view_set, excluded_view_set, view_m0, view_v0, view_list0, wnds0, items0, wndId, expectedPName, wndPName, view_var, isManaged, isFloating, isDecorated, hideTitle, ruleIsManaged, ruleM, ruleTags, ruleIsFloating, ruleIsDecorated, ruleHideTitle, ruleAction
 
   If Not FileExist(filename)
     Return
@@ -2138,9 +2138,52 @@ Manager__restoreWindowState(filename, reapplyRules := True) {
   ;Debug_logMessage("candidate_set: " . candidate_set, 1)
 
   ; Set up all views. Must filter the window list by those from the candidate set.
-  Loop, % (vidx - 1) {
-    view_var := "View_#" . view_m%A_Index% . "_#" . view_v%A_Index% . "_wndIds"
-    %view_var% := Manager__restoredViewList(view_list%A_Index%, candidate_set, view_m%A_Index%)
+  saved := []
+  Loop, % (vidx - 1)
+    saved.Push({m: view_m%A_Index%, v: view_v%A_Index%, ids: view_list%A_Index%})
+  Manager__restoreViewLists(saved, candidate_set)
+}
+
+;; Sets each saved view list (objects with m, v and ids) from the restored
+;; windows in candidateSet. A managed window listed only on another monitor's
+;; views (an earlier display change left it there) moves to the first monitor
+;; that lists it, with its tags rebuilt from that monitor's views; dropped from
+;; every list, it would stay hidden and unreachable.
+Manager__restoreViewLists(saved, candidateSet) {
+  Local i, id, list, m, own, tags, v
+
+  Loop, PARSE, candidateSet, `;
+  {
+    id := A_LoopField
+    If Not id Or Not InStr(";" . Manager_managedWndIds, ";" . id . ";")
+      Continue
+    own := False
+    m := 0
+    For i, list in saved {
+      If InStr(";" . list.ids, ";" . id . ";") {
+        If (list.m = Window_#%id%_monitor)
+          own := True
+        Else If Not m
+          m := list.m
+      }
+    }
+    If own Or Not m
+      Continue
+    tags := 0
+    For i, list in saved
+      If (list.m = m) And InStr(";" . list.ids, ";" . id . ";")
+        tags |= 1 << (list.v - 1)
+    Debug_logMessage("Window ahk_id " . id . " is only listed on monitor " . m . "'s views; moving it there", 0)
+    Window_#%id%_monitor := m
+    Window_#%id%_tags := tags
+    If (tags & (1 << (Monitor_#%m%_aView_#1 - 1)))
+      Window_show(id)
+  }
+
+  For i, list in saved {
+    m := list.m
+    v := list.v
+    View_#%m%_#%v%_wndIds := Manager__restoredViewList(list.ids, candidateSet, m)
   }
 }
 
@@ -2461,7 +2504,7 @@ Manager_setWindowBorders()
 }
 
 Manager_setWindowMonitor(i, d = 0) {
-  Local aWndId, n, v
+  Local aWndId, before, changed, n, v
 
   WinGet, aWndId, ID, A
   If (Manager_monitorCount > 1 And InStr(Manager_managedWndIds, aWndId ";")) {
@@ -2472,9 +2515,20 @@ Manager_setWindowMonitor(i, d = 0) {
       Manager_aMonitor := n
     Loop, % Manager_monitorCount {
       n := A_Index
+      changed := False
       Loop, % Config_viewCount {
-        View_#%n%_#%A_Index%_wndIds := View_listRemove(View_#%n%_#%A_Index%_wndIds, aWndId)
+        before := View_#%n%_#%A_Index%_wndIds
+        View_#%n%_#%A_Index%_wndIds := View_listRemove(before, aWndId)
+        If Not (View_#%n%_#%A_Index%_wndIds == before)
+          changed := True
         StringReplace, View_#%n%_#%A_Index%_aWndIds, View_#%n%_#%A_Index%_aWndIds, %aWndId%`;, , All
+      }
+      ;; A stale copy on another monitor leaves its tiles and bar out of date.
+      If changed And (n != Manager_aMonitor) {
+        Loop, % Config_viewCount
+          Bar_updateView(n, A_Index)
+        If Config_dynamicTiling
+          View_arrange(n, Monitor_#%n%_aView_#1)
       }
     }
     Loop, % Config_viewCount
