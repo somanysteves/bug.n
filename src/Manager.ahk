@@ -2176,8 +2176,13 @@ Manager__restoreViewLists(saved, candidateSet) {
     Debug_logMessage("Window ahk_id " . id . " is only listed on monitor " . m . "'s views; moving it there", 0)
     Window_#%id%_monitor := m
     Window_#%id%_tags := tags
+    ;; Visibility was set from the old monitor's active view; match the new one.
+    Manager_hideShow := True
     If (tags & (1 << (Monitor_#%m%_aView_#1 - 1)))
       Window_show(id)
+    Else
+      Window_hide(id)
+    Manager_hideShow := False
   }
 
   For i, list in saved {
@@ -2525,14 +2530,14 @@ Manager_setWindowMonitor(i, d = 0) {
       }
       ;; A stale copy on another monitor leaves its tiles and bar out of date.
       If changed And (n != Manager_aMonitor) {
-        Loop, % Config_viewCount
-          Bar_updateView(n, A_Index)
+        ;; One call refreshes every view's count; looping over views would
+        ;; leave the bar on the last view's showBar, not the active one's.
+        Bar_updateView(n, Monitor_#%n%_aView_#1)
         If Config_dynamicTiling
           View_arrange(n, Monitor_#%n%_aView_#1)
       }
     }
-    Loop, % Config_viewCount
-      Bar_updateView(Manager_aMonitor, A_Index)
+    Bar_updateView(Manager_aMonitor, Monitor_#%Manager_aMonitor%_aView_#1)
     If Config_dynamicTiling
       View_arrange(Manager_aMonitor, Monitor_#%Manager_aMonitor%_aView_#1)
 

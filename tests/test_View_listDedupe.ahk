@@ -73,4 +73,36 @@ class TestViewListDedupe
     View_#1_#1_wndIds := View_#1_#3_wndIds := View_#2_#1_wndIds := ""
     Monitor_#1_aView_#1 := ""
   }
+
+  ;; Visible from its old monitor's active view, the adopted window must follow
+  ;; the new monitor's: hidden when only an inactive view lists it, shown when
+  ;; the active one does.
+  RestoreViewLists_AdoptedWindowMatchesNewMonitorActiveView()
+  {
+    Global
+    Local saved, before, realHwnd, hiddenAfter, shownAfter
+    before := Manager_managedWndIds
+    Gui, LDAdopt:New, +HwndrealHwnd
+    Gui, LDAdopt:Show, NoActivate w10 h10
+    Manager_managedWndIds := realHwnd . ";"
+    Window_#%realHwnd%_monitor := 2
+    saved := [{m: 1, v: 3, ids: realHwnd . ";"}]
+
+    Monitor_#1_aView_#1 := 1
+    Manager__restoreViewLists(saved, realHwnd . ";")
+    hiddenAfter := Not DllCall("IsWindowVisible", "Ptr", realHwnd)
+
+    Window_#%realHwnd%_monitor := 2
+    Monitor_#1_aView_#1 := 3
+    Manager__restoreViewLists(saved, realHwnd . ";")
+    shownAfter := DllCall("IsWindowVisible", "Ptr", realHwnd)
+
+    Gui, LDAdopt:Destroy
+    Manager_managedWndIds := before
+    View_#1_#3_wndIds := ""
+    Monitor_#1_aView_#1 := ""
+    Yunit.Assert(hiddenAfter, "adopted into inactive view but still visible")
+    Yunit.Assert(shownAfter, "adopted into active view but not shown")
+    Yunit.Assert(Not Manager_hideShow, "Manager_hideShow left set")
+  }
 }
