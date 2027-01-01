@@ -287,7 +287,7 @@ Monitor_setWindowTag(i, d = 0) {
     If (i = 10) {
       Loop, % Config_viewCount {
         If Not (Window_#%aWndId%_tags & (1 << A_Index - 1)) {
-          View_#%Manager_aMonitor%_#%A_Index%_wndIds := aWndId ";" View_#%Manager_aMonitor%_#%A_Index%_wndIds
+          View_prependWindow(Manager_aMonitor, A_Index, aWndId)
           View_setActiveWindow(Manager_aMonitor, A_Index, aWndId)
           Bar_updateView(Manager_aMonitor, A_Index)
           Window_#%aWndId%_tags += 1 << A_Index - 1
@@ -296,14 +296,14 @@ Monitor_setWindowTag(i, d = 0) {
     } Else {
       Loop, % Config_viewCount {
         If Not (A_index = i) {
-          StringReplace, View_#%Manager_aMonitor%_#%A_Index%_wndIds, View_#%Manager_aMonitor%_#%A_Index%_wndIds, %aWndId%`;,
+          View_#%Manager_aMonitor%_#%A_Index%_wndIds := View_listRemove(View_#%Manager_aMonitor%_#%A_Index%_wndIds, aWndId)
           View_setActiveWindow(Manager_aMonitor, A_Index, 0)
           Bar_updateView(Manager_aMonitor, A_Index)
         }
       }
 
       If Not (Window_#%aWndId%_tags & (1 << i - 1))
-        View_#%Manager_aMonitor%_#%i%_wndIds := aWndId ";" View_#%Manager_aMonitor%_#%i%_wndIds
+        View_prependWindow(Manager_aMonitor, i, aWndId)
       View_setActiveWindow(Manager_aMonitor, i, aWndId)
       Window_#%aWndId%_tags := 1 << i - 1
 
@@ -447,7 +447,7 @@ Monitor_toggleWindowTag(i, d = 0) {
     If (Window_#%aWndId%_tags & (1 << i - 1)) {
       If Not ((Window_#%aWndId%_tags - (1 << i - 1)) = 0) {
         Window_#%aWndId%_tags -= 1 << i - 1
-        StringReplace, View_#%Manager_aMonitor%_#%i%_wndIds, View_#%Manager_aMonitor%_#%i%_wndIds, %aWndId%`;,
+        View_#%Manager_aMonitor%_#%i%_wndIds := View_listRemove(View_#%Manager_aMonitor%_#%i%_wndIds, aWndId)
         Bar_updateView(Manager_aMonitor, i)
         If (i = Monitor_#%Manager_aMonitor%_aView_#1) {
           Manager_hideShow := True
@@ -460,7 +460,7 @@ Monitor_toggleWindowTag(i, d = 0) {
         }
       }
     } Else {
-      View_#%Manager_aMonitor%_#%i%_wndIds := aWndId ";" View_#%Manager_aMonitor%_#%i%_wndIds
+      View_prependWindow(Manager_aMonitor, i, aWndId)
       View_setActiveWindow(Manager_aMonitor, i, aWndId)
       Bar_updateView(Manager_aMonitor, i)
       Window_#%aWndId%_tags += 1 << i - 1
